@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>UNIX 文件下载服务器 · 指定目录上机流程</title>
+<link href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23131A20'/%3E%3Cpath d='M16 6v14m-6-6 6 6 6-6M7 23v4h18v-4' fill='none' stroke='%236FD3C4' stroke-width='2'/%3E%3C/svg%3E" rel="icon"/>
+<style>
+
+:root{
+  --paper:#F5F6F3;--panel:#FFFFFF;--ink:#15191C;--muted:#5A6672;
+  --line:#DCE1E5;--line-strong:#C3CBD3;
+  --accent:#17527E;--accent-soft:#E8F0F7;--warm:#9C5A18;--warm-soft:#FBF0E0;
+  --ok:#2E6B4A;--ok-soft:#E7F1EA;
+  --code-bg:#131A20;--code-ink:#DCE6EC;--code-dim:#7E909C;
+  --mono:"JetBrains Mono","SFMono-Regular",Menlo,Consolas,"Liberation Mono","Courier New",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Source Han Sans SC","Noto Sans CJK SC",sans-serif;
+}
+*{box-sizing:border-box;}
+html{-webkit-text-size-adjust:100%;}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.78;letter-spacing:.01em;}
+.wrap{max-width:900px;margin:0 auto;padding:0 22px 70px;}
+
+/* ---------- 顶栏 + 标签页 ---------- */
+.topbar{position:sticky;top:0;z-index:30;background:rgba(245,246,243,.96);border-bottom:1px solid var(--line-strong);backdrop-filter:saturate(140%) blur(6px);}
+.topbar-in{max-width:900px;margin:0 auto;padding:9px 22px 7px;display:flex;align-items:center;gap:12px;}
+.topbar-t{font-family:var(--mono);font-size:11.5px;letter-spacing:.05em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.topbar-sp{flex:1 1 auto;min-width:6px;}
+.prog{display:flex;align-items:center;gap:8px;white-space:nowrap;}
+.prog-bar{width:80px;height:4px;background:var(--line);position:relative;overflow:hidden;}
+.prog-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--accent);transition:width .25s ease;}
+.prog-txt{font-family:var(--mono);font-size:11.5px;color:var(--muted);}
+.btn-print{font-family:var(--mono);font-size:11.5px;color:var(--accent);background:transparent;border:1px solid var(--line-strong);padding:5px 10px;cursor:pointer;letter-spacing:.04em;}
+.btn-print:hover{background:var(--accent-soft);}
+@media (max-width:640px){.btn-print{display:none;}.topbar-t{display:none;}.topbar-in{padding:8px 16px 4px;}}
+
+.tabs{max-width:900px;margin:0 auto;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:0 14px;}
+.tabs::-webkit-scrollbar{display:none;}
+.tab{flex:0 0 auto;font-family:var(--mono);font-size:12px;letter-spacing:.03em;color:var(--muted);background:transparent;border:none;border-bottom:2px solid transparent;padding:9px 11px 8px;min-height:40px;cursor:pointer;white-space:nowrap;}
+.tab:hover{color:var(--ink);background:rgba(23,82,126,.05);}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:600;background:var(--accent-soft);}
+.tab .tn{color:#93A0AB;margin-right:5px;}
+
+/* ---------- 封面 ---------- */
+.cover{padding:40px 0 22px;border-bottom:1px solid var(--line-strong);}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--accent);text-transform:uppercase;margin:0 0 16px;}
+.cover h1{margin:0;font-size:clamp(28px,5vw,42px);line-height:1.26;font-weight:700;letter-spacing:-.01em;}
+.cover h1 .thin{font-weight:300;color:#3D4954;}
+.cover .lede{margin:16px 0 0;max-width:38em;color:var(--muted);font-size:16px;line-height:1.8;}
+.meta{margin-top:22px;display:flex;flex-wrap:wrap;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+.meta-item{flex:1 1 150px;min-width:0;padding:11px 14px 11px 0;}
+.meta-item+.meta-item{border-left:1px solid var(--line);padding-left:14px;}
+.meta-k{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--muted);display:block;margin-bottom:2px;}
+.meta-v{font-size:14.5px;font-weight:600;}
+.meta-v.mono{font-family:var(--mono);font-size:13px;white-space:nowrap;}
+@media (max-width:640px){
+  .meta-item{flex:1 1 100%;border-left:none!important;padding-left:0!important;}
+  .meta-item+.meta-item{border-top:1px solid var(--line);padding-top:9px;}
+}
+.plan{display:flex;flex-wrap:wrap;margin:18px 0 0;border:1px solid var(--line);background:var(--panel);}
+.plan div{flex:1 1 108px;min-width:0;padding:8px 11px;border-right:1px solid var(--line);}
+.plan div:last-child{border-right:none;}
+.plan b{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;color:var(--accent);font-weight:400;}
+.plan span{font-size:13px;color:#333E47;}
+@media (max-width:640px){.plan div{flex:1 1 50%;border-bottom:1px solid var(--line);}.plan div:nth-child(2n){border-right:none;}}
+
+/* ---------- 面板通用 ---------- */
+.panel{display:none;padding:30px 0 0;scroll-margin-top:88px;}
+.panel.active{display:block;}
+.panel:focus{outline:none;}
+.sec-head{display:flex;align-items:baseline;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:9px;margin:0 0 18px;}
+.sec-no{font-family:var(--mono);font-size:12.5px;color:var(--accent);letter-spacing:.06em;padding-top:2px;}
+.sec-head h2{margin:0;font-size:22px;line-height:1.32;}
+.sec-head .tag{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap;}
+p{margin:0 0 13px;}
+.goal{margin:10px 0 16px;padding-left:13px;border-left:3px solid var(--accent);color:#2A343D;font-size:15.6px;}
+
+.pager{display:flex;gap:10px;margin:26px 0 0;padding-top:16px;border-top:1px solid var(--line);}
+.pager button{font-family:var(--mono);font-size:12px;color:var(--accent);background:var(--panel);border:1px solid var(--line-strong);padding:10px 14px;min-height:44px;cursor:pointer;}
+.pager button:hover{background:var(--accent-soft);}
+.pager button:disabled{color:#A9B4BE;border-color:var(--line);cursor:not-allowed;background:#F1F3F2;}
+.pager .sp{flex:1 1 auto;}
+
+/* ---------- 步骤 / 代码 ---------- */
+.steps{margin:0;padding:0;list-style:none;counter-reset:s;}
+.steps>li{counter-increment:s;padding:0 0 14px 32px;position:relative;}
+.steps>li::before{content:counter(s,decimal-leading-zero);position:absolute;left:0;top:2px;font-family:var(--mono);font-size:11px;color:var(--muted);}
+.steps>li>p{margin:0 0 8px;}
+
+.codebox{position:relative;margin:9px 0 14px;background:var(--code-bg);border:1px solid #0B1015;}
+.codebox pre{margin:0;padding:13px 15px 14px;overflow-x:auto;font-family:var(--mono);font-size:12.8px;line-height:1.7;color:var(--code-ink);white-space:pre;-webkit-overflow-scrolling:touch;}
+.copy{position:absolute;top:0;right:0;z-index:2;font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;color:var(--code-dim);background:#1B242C;border:none;padding:5px 10px;cursor:pointer;}
+.copy:hover{color:#fff;background:#243039;}
+.copy.ok{color:#6FD3C4;}
+@media (max-width:640px){
+  .codebox .copy{position:static;display:block;width:100%;text-align:right;border-bottom:1px solid #0B1015;padding:4px 10px;}
+  body .codebox pre{font-size:11.5px;line-height:1.7;padding:10px 12px 11px;white-space:pre;}
+}
+
+/* ---------- 预期结果 ---------- */
+.expect{margin:12px 0 16px;border:1px solid var(--ok);background:var(--ok-soft);}
+.expect-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;padding:7px 13px;border-bottom:1px solid rgba(46,107,74,.26);font-size:13px;font-weight:600;color:var(--ok);letter-spacing:.03em;}
+.expect-h small{font-family:var(--mono);font-weight:400;font-size:10.5px;color:#6C7A72;letter-spacing:.02em;}
+.expect pre{margin:0;padding:11px 13px;overflow-x:auto;font-family:var(--mono);font-size:12.6px;line-height:1.68;color:#14301F;white-space:pre;}
+.expect .note-p{margin:0;padding:0 13px 10px;font-size:13px;color:#42524A;}
+@media (max-width:640px){.expect pre{font-size:11.9px;white-space:pre-wrap;overflow-wrap:anywhere;}}
+
+/* ---------- 验收 / 坑 / 提示 ---------- */
+.check{border:1px solid var(--line-strong);background:var(--panel);margin:14px 0 0;}
+.check-h{padding:7px 13px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--accent);}
+.check-b{padding:11px 13px 4px;font-size:15px;}
+.check-b code.inl,code.inl{font-family:var(--mono);font-size:12.8px;background:var(--accent-soft);padding:1px 5px;color:#123C5C;}
+.pit{margin:12px 0 0;}
+.pit-h{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--warm);margin:0 0 6px;}
+.pit ul{margin:0;padding:0;list-style:none;}
+.pit li{position:relative;padding:0 0 7px 17px;font-size:14.4px;color:#3B464F;}
+.pit li::before{content:"";position:absolute;left:0;top:.72em;width:7px;height:1px;background:var(--warm);}
+.tip{border-left:3px solid var(--accent);background:var(--accent-soft);padding:10px 14px;margin:13px 0;font-size:14.6px;}
+.note{border-left:3px solid var(--warm);background:var(--warm-soft);padding:10px 14px;margin:13px 0;font-size:14.6px;}
+.note b{color:var(--warm);}
+
+.done{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11.5px;color:var(--muted);cursor:pointer;user-select:none;padding:7px 0;margin-top:6px;}
+.done input{width:17px;height:17px;accent-color:var(--accent);margin:0;cursor:pointer;}
+
+/* ---------- 表格 ---------- */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line-strong);background:var(--panel);}
+table{width:100%;border-collapse:collapse;font-size:14.2px;table-layout:fixed;}
+th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;word-break:break-word;}
+th{background:#ECEFF1;font-weight:600;font-size:13px;}
+tr:last-child td{border-bottom:none;}
+td.mono,th.mono{font-family:var(--mono);font-size:12.4px;}
+.rules{list-style:none;margin:0 0 18px;padding:0;border:1px solid var(--line);background:var(--panel);}
+.rules li{display:flex;gap:13px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:15.2px;}
+.rules li:last-child{border-bottom:none;}
+.rules .n{font-family:var(--mono);font-size:11.5px;color:#fff;background:var(--ink);min-width:21px;height:21px;display:flex;align-items:center;justify-content:center;margin-top:3px;flex:0 0 auto;}
+.refs{margin:16px 0 0;border:1px solid var(--line);background:#FBFCFB;}
+.refs-h{padding:7px 13px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--muted);}
+.refs ul{margin:0;padding:10px 13px 6px;list-style:none;}
+.refs li{padding:0 0 7px;font-size:14.2px;color:#37424B;}
+.refs a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(23,82,126,.35);word-break:break-all;}
+.refs a:hover{background:var(--accent-soft);}
+.refs .src{display:block;font-family:var(--mono);font-size:11px;color:#7B8790;margin-top:1px;}
+.foot{margin-top:44px;padding-top:14px;border-top:1px solid var(--line-strong);font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;}
+
+@media print{
+  @page{margin:14mm 12mm;}
+  body{background:#fff;font-size:11pt;line-height:1.55;}
+  .topbar,.copy,.btn-print,.tabs,.pager{display:none!important;}
+  .wrap{max-width:100%;padding:0;}
+  .panel{display:block!important;break-before:page;}
+  .panel:first-of-type{break-before:auto;}
+  .codebox{background:#F2F4F6;border:1px solid #C9D0D6;}
+  .codebox pre{color:#0E1418;}
+  .expect{background:#F1F5F2;}
+  .check,.rules{background:#fff;}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;}}
+
+
+.codebar{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #2A3640;background:#1B242C;min-height:34px;padding-left:13px;}
+.codebar>span{font-family:var(--mono);font-size:11px;color:#A8C6D9;}
+
+.terminal-b .codebar>span{color:#8DD5BB;}
+.plan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));}
+.plan div{border-bottom:1px solid var(--line);}
+.plan div:nth-child(3n){border-right:0;}
+.plan div:nth-last-child(-n+3){border-bottom:0;}
+.codebar .copy{position:static;flex-shrink:0;min-height:34px;color:#C3D1DA;}
+.codebox pre{padding-top:12px;}
+.config{border:1px solid var(--line-strong);background:white;margin:0 0 20px;}
+.config-head{padding:12px 15px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;}
+.config-head span{font-size:12px;color:var(--muted);}
+.config-grid{padding:14px 15px 5px;display:grid;grid-template-columns:2fr 1.5fr 1fr 1fr;gap:12px;}
+.config-grid label{font-size:12px;color:var(--muted);display:block;}
+.config-grid input{width:100%;min-width:0;margin-top:5px;padding:9px;border:1px solid var(--line-strong);background:#FCFDFC;font:13px var(--mono);color:var(--ink);border-radius:0;}
+.config-grid input:focus{outline:2px solid var(--accent);outline-offset:1px;}
+#config-status,.config-help{margin:7px 15px 12px;font-size:12px;line-height:1.7;color:var(--muted);}
+#config-status.error{color:var(--warm);}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 20px;}
+.roles>div{padding:12px 15px;border:1px solid var(--line-strong);background:white;}
+.roles b{display:block;color:var(--accent);font-size:14px;}
+.roles span{font-size:13px;color:var(--muted);}
+details{border:1px solid var(--line);padding:9px 12px;margin:10px 0;background:#fff;}
+summary{cursor:pointer;font-size:14px;color:var(--accent);}
+.foot button{font:11px var(--mono);border:0;background:transparent;color:var(--accent);text-decoration:underline;cursor:pointer;padding:0;}
+.panel .sec-head{scroll-margin-top:100px;}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
+.tab{font-family:var(--sans);}
+.cover{margin-bottom:27px;padding-top:32px;}
+.meta-v code{font-size:13px;font-family:var(--mono);}
+@media(max-width:640px){.config-grid{grid-template-columns:1fr 1fr;}.config-head{padding:10px 12px;}.roles{grid-template-columns:1fr;}.codebox .codebar .copy{width:auto;border:0;padding:5px 10px;}.codebar{min-height:36px;}.sec-head{flex-wrap:wrap;gap:5px 10px;}.sec-head h2{font-size:20px;}.sec-head .tag{font-size:10px;}.wrap{padding-left:16px;padding-right:16px;}.plan{grid-template-columns:repeat(2,minmax(0,1fr));}.plan div:nth-child(3n){border-right:1px solid var(--line);}.plan div:nth-child(2n){border-right:0;}.plan div:nth-last-child(-n+3){border-bottom:1px solid var(--line);}.plan div:last-child{grid-column:1/-1;border:0;}}
+@media print{.config{break-inside:avoid;}.config-grid input{border:0;padding:0;}.done{display:none;}.codebar{background:#E7EBEF;}.codebar>span{color:#345;}.codebox,.expect,.tbl-wrap{break-inside:avoid;}.config-help,#config-status,.foot button{display:none!important;}}
+</style><style>
+.config-grid{grid-template-columns:minmax(160px,260px);}
+
+
+@media print{.codebox pre{white-space:pre-wrap;overflow-wrap:anywhere;}}
+</style><style>.source-file summary strong{font-family:var(--mono);}.source-file .codebox{margin-bottom:4px;}</style><style>.meta-v code,code.inl,.lede code{white-space:normal;overflow-wrap:anywhere;word-break:break-word;}</style></head><body>
+<div class="topbar"><div class="topbar-in"><span class="topbar-t">UNIX 课程作业 · Linux 上机流程</span><span class="topbar-sp"></span>
+<div class="prog"><div class="prog-bar"><div class="prog-fill" id="progFill"></div></div><span class="prog-txt" id="progTxt">0 / 9</span></div>
+<button class="btn-print" id="print-all" type="button">打印全部</button></div>
+<div aria-label="上机操作步骤" class="tabs" role="tablist"><button aria-controls="p0" aria-selected="true" class="tab" data-tab="p0" id="tab-p0" role="tab" tabindex="0"><span class="tn">00</span>目录与源码</button><button aria-controls="p1" aria-selected="false" class="tab" data-tab="p1" id="tab-p1" role="tab" tabindex="-1"><span class="tn">01</span>编译与准备</button><button aria-controls="p2" aria-selected="false" class="tab" data-tab="p2" id="tab-p2" role="tab" tabindex="-1"><span class="tn">02</span>双终端启动</button><button aria-controls="p3" aria-selected="false" class="tab" data-tab="p3" id="tab-p3" role="tab" tabindex="-1"><span class="tn">03</span>下载与校验</button><button aria-controls="p4" aria-selected="false" class="tab" data-tab="p4" id="tab-p4" role="tab" tabindex="-1"><span class="tn">04</span>并发与线程池</button><button aria-controls="p5" aria-selected="false" class="tab" data-tab="p5" id="tab-p5" role="tab" tabindex="-1"><span class="tn">05</span>延迟模拟</button><button aria-controls="p6" aria-selected="false" class="tab" data-tab="p6" id="tab-p6" role="tab" tabindex="-1"><span class="tn">06</span>异常与恢复</button><button aria-controls="p7" aria-selected="false" class="tab" data-tab="p7" id="tab-p7" role="tab" tabindex="-1"><span class="tn">07</span>测试与源码</button><button aria-controls="p8" aria-selected="false" class="tab" data-tab="p8" id="tab-p8" role="tab" tabindex="-1"><span class="tn">08</span>录制与提交</button></div></div>
+<main class="wrap">
+<noscript><style>.panel{display:block}</style><p class="note">本页交互与命令参数替换需要 JavaScript。当前显示全部步骤，请手动替换命令中的双花括号参数。</p></noscript>
+<section aria-labelledby="tab-p0" class="panel active" id="p0" role="tabpanel" tabindex="0"><header class="cover"><p class="kicker">UNIX COURSE PROJECT · LINUX LAB</p>
+<h1>文件下载服务器<br/><span class="thin">Linux 上机测试流程</span></h1>
+<p class="lede">全部操作固定在 <code>/home/s01040/StableMoFusion-master/unix</code>。源码、程序、测试数据、下载副本和日志都放在这一层目录；从本页复制源码建文件命令，用 GCC 编译，再完成双终端测试。</p>
+<div class="meta"><div class="meta-item"><span class="meta-k">时长</span><span class="meta-v">约 40～60 分钟</span></div>
+<div class="meta-item"><span class="meta-k">工作目录</span><span class="meta-v"><code>/home/s01040/StableMoFusion-master/unix</code></span></div>
+<div class="meta-item"><span class="meta-k">终端安排</span><span class="meta-v">A 服务端 · B 客户端</span></div>
+<div class="meta-item"><span class="meta-k">服务端口</span><span class="meta-v" data-template="">{{port}}</span></div></div>
+<div class="plan"><div><b>00</b><span>目录与源码</span></div><div><b>01</b><span>编译与准备</span></div><div><b>02</b><span>双终端启动</span></div><div><b>03</b><span>下载与校验</span></div><div><b>04</b><span>并发与线程池</span></div><div><b>05</b><span>延迟模拟</span></div><div><b>06</b><span>异常与恢复</span></div><div><b>07</b><span>测试与源码</span></div><div><b>08</b><span>录制与提交</span></div></div></header><div class="sec-head"><span class="sec-no">00</span><h2>在 Linux 终端中建目录、写入源码</h2><span class="tag">8 分钟</span></div><p class="goal"><b>目标：</b>两个终端均以 <code class="inl">/home/s01040/StableMoFusion-master/unix</code> 为工作目录。A 运行服务端，B 创建文件、编译并执行客户端；所有文件平铺存放。</p><div class="config" id="config">
+<div class="config-head"><strong>本次文件服务端口</strong><span>默认 8888；服务器和客户端会使用同一个值</span></div>
+<div class="config-grid"><label>文件服务端口<input id="cfg-port" max="65535" min="1024" type="number" value="8888"/></label></div>
+<p aria-live="polite" id="config-status"></p>
+<p class="config-help">出现端口占用时，可以改成 18888 等空闲端口。改动后停止旧服务，再按第 02 步重新启动，并复制更新后的客户端命令。</p></div><div class="roles"><div><b>A · 服务端终端</b><span>先留在命令提示符，等第 02 步再启动服务。</span></div><div><b>B · 操作终端</b><span>本页建文件，第 01 步编译，后续发请求与校验。</span></div></div><div class="note">四个建文件命令会写入对应同名源码。已有自己修改过的版本，请先保留一份；已经有相同源码时，可以跳过这四块，直接核对文件后继续。</div><ol class="steps"><li><p>在终端 B 创建并进入指定工作目录；后续都在这个目录中操作：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>mkdir -p /home/s01040/StableMoFusion-master/unix
+cd /home/s01040/StableMoFusion-master/unix
+pwd</code></pre></div></li><li><p>依次展开并复制下列 4 块。每块都是完整的 cat 建文件命令，从 cd 开始，到最后的 UNIX_SOURCE_…_END 结束，整块粘贴到 B；不要只复制中间的 C 代码：</p><details class="source-file"><summary><strong>common.h</strong> · 14 行 · 展开后复制完整建文件命令</summary><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code data-source="common.h">cd /home/s01040/StableMoFusion-master/unix
+cat &gt; common.h &lt;&lt;'UNIX_SOURCE_COMMON_H_END'
+#ifndef COMMON_H
+#define COMMON_H
+
+#include &lt;stddef.h&gt;
+
+#define REQUEST_LIMIT 512
+#define HEADER_LIMIT 96
+#define LIST_LIMIT (1024 * 1024)
+
+int parse_number(const char *text, int min, int max);
+int valid_name(const char *name);
+int send_all(int fd, const void *data, size_t size);
+
+#endif
+UNIX_SOURCE_COMMON_H_END</code></pre></div></details><details class="source-file"><summary><strong>common.c</strong> · 40 行 · 展开后复制完整建文件命令</summary><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code data-source="common.c">cd /home/s01040/StableMoFusion-master/unix
+cat &gt; common.c &lt;&lt;'UNIX_SOURCE_COMMON_C_END'
+#include "common.h"
+
+#include &lt;errno.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;sys/socket.h&gt;
+
+int parse_number(const char *text, int min, int max)
+{
+    char *end;
+    errno = 0;
+    long value = strtol(text, &amp;end, 10);
+    return errno || !*text || *end || value &lt; min || value &gt; max ? -1 : (int)value;
+}
+
+int valid_name(const char *name)
+{
+    size_t length = strlen(name);
+    if (!length || length &gt; 255 || !strcmp(name, ".") || !strcmp(name, ".."))
+        return 0;
+    for (const unsigned char *p = (const unsigned char *)name; *p; ++p)
+        if (*p &lt; 32 || *p == 127 || *p == '/' || *p == '\\')
+            return 0;
+    return 1;
+}
+
+int send_all(int fd, const void *data, size_t size)
+{
+    const char *p = data;
+    while (size) {
+        ssize_t n = send(fd, p, size, MSG_NOSIGNAL);
+        if (n &lt; 0 &amp;&amp; errno == EINTR)
+            continue;
+        if (n &lt;= 0)
+            return -1;
+        p += n;
+        size -= (size_t)n;
+    }
+    return 0;
+}
+UNIX_SOURCE_COMMON_C_END</code></pre></div></details><details class="source-file"><summary><strong>client.c</strong> · 147 行 · 展开后复制完整建文件命令</summary><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code data-source="client.c">cd /home/s01040/StableMoFusion-master/unix
+cat &gt; client.c &lt;&lt;'UNIX_SOURCE_CLIENT_C_END'
+#include "common.h"
+
+#include &lt;errno.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;inttypes.h&gt;
+#include &lt;netdb.h&gt;
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;sys/socket.h&gt;
+#include &lt;sys/time.h&gt;
+#include &lt;unistd.h&gt;
+
+static int connect_server(const char *host, const char *port)
+{
+    struct addrinfo hints = {.ai_family = AF_UNSPEC, .ai_socktype = SOCK_STREAM};
+    struct addrinfo *addresses;
+    int error = getaddrinfo(host, port, &amp;hints, &amp;addresses);
+    if (error) {
+        fprintf(stderr, "resolve: %s\n", gai_strerror(error));
+        return -1;
+    }
+    int fd = -1;
+    for (struct addrinfo *p = addresses; p; p = p-&gt;ai_next) {
+        fd = socket(p-&gt;ai_family, p-&gt;ai_socktype | SOCK_CLOEXEC, p-&gt;ai_protocol);
+        if (fd &lt; 0)
+            continue;
+        struct timeval timeout = {.tv_sec = 30};
+        if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &amp;timeout, sizeof(timeout)) == 0 &amp;&amp;
+            setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &amp;timeout, sizeof(timeout)) == 0 &amp;&amp;
+            connect(fd, p-&gt;ai_addr, p-&gt;ai_addrlen) == 0)
+            break;
+        close(fd);
+        fd = -1;
+    }
+    freeaddrinfo(addresses);
+    if (fd &lt; 0)
+        perror("connect");
+    return fd;
+}
+
+static int read_header(int fd, char *header)
+{
+    for (size_t i = 0; i &lt; HEADER_LIMIT - 1; ++i) {
+        ssize_t n;
+        do {
+            n = recv(fd, header + i, 1, 0);
+        } while (n &lt; 0 &amp;&amp; errno == EINTR);
+        if (n != 1 || header[i] == '\0')
+            return -1;
+        if (header[i] == '\n') {
+            header[i] = '\0';
+            return 0;
+        }
+    }
+    return -1;
+}
+
+static int receive_body(int socket_fd, int output_fd, uintmax_t size)
+{
+    char buffer[65536];
+    while (size) {
+        size_t count = size &lt; sizeof(buffer) ? (size_t)size : sizeof(buffer);
+        ssize_t n = recv(socket_fd, buffer, count, 0);
+        if (n &lt; 0 &amp;&amp; errno == EINTR)
+            continue;
+        if (n &lt;= 0) {
+            fprintf(stderr, "Transfer incomplete or timed out\n");
+            return -1;
+        }
+        for (ssize_t written = 0; written &lt; n;) {
+            ssize_t step = write(output_fd, buffer + written, (size_t)(n - written));
+            if (step &lt; 0 &amp;&amp; errno == EINTR)
+                continue;
+            if (step &lt;= 0) {
+                perror("write");
+                return -1;
+            }
+            written += step;
+        }
+        size -= (uintmax_t)n;
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc &lt; 4 || parse_number(argv[2], 1, 65535) &lt; 0 ||
+        !((argc == 4 &amp;&amp; !strcmp(argv[3], "list")) ||
+          ((argc == 5 || argc == 6) &amp;&amp; !strcmp(argv[3], "get") &amp;&amp; valid_name(argv[4])))) {
+        fprintf(stderr, "Usage: %s HOST PORT list\n"
+                        "       %s HOST PORT get FILENAME [OUTPUT]\n", argv[0], argv[0]);
+        return 1;
+    }
+    int fd = connect_server(argv[1], argv[2]);
+    if (fd &lt; 0)
+        return 1;
+    char request[REQUEST_LIMIT], header[HEADER_LIMIT];
+    if (argc == 4)
+        strcpy(request, "LIST\n");
+    else
+        snprintf(request, sizeof(request), "GET %s\n", argv[4]);
+    int result = 1;
+    if (send_all(fd, request, strlen(request)) &lt; 0) {
+        perror("send");
+        goto done;
+    }
+    if (read_header(fd, header) &lt; 0) {
+        fprintf(stderr, "Invalid or incomplete response\n");
+        goto done;
+    }
+    if (!strncmp(header, "ERR ", 4)) {
+        fprintf(stderr, "Server: %s\n", header + 4);
+        goto done;
+    }
+    if (strncmp(header, "OK ", 3) || header[3] &lt; '0' || header[3] &gt; '9') {
+        fprintf(stderr, "Invalid response\n");
+        goto done;
+    }
+    char *end;
+    errno = 0;
+    uintmax_t size = strtoumax(header + 3, &amp;end, 10);
+    if (errno || *end || size &gt; INT64_MAX || (argc == 4 &amp;&amp; size &gt; LIST_LIMIT)) {
+        fprintf(stderr, "Invalid response size\n");
+        goto done;
+    }
+    const char *path = argc == 6 ? argv[5] : argc == 5 ? argv[4] : NULL;
+    int output = path ? open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644) : STDOUT_FILENO;
+    if (output &lt; 0) {
+        perror("create output (existing files are never overwritten)");
+        goto done;
+    }
+    result = receive_body(fd, output, size) &lt; 0;
+    if (path) {
+        if (close(output) &lt; 0) {
+            perror("close output");
+            result = 1;
+        }
+        if (result)
+            unlink(path);
+        else
+            printf("Downloaded %s -&gt; %s (%ju bytes)\n", argv[4], path, size);
+    }
+done:
+    close(fd);
+    return result;
+}
+UNIX_SOURCE_CLIENT_C_END</code></pre></div></details><details class="source-file"><summary><strong>server.c</strong> · 463 行 · 展开后复制完整建文件命令</summary><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code data-source="server.c">cd /home/s01040/StableMoFusion-master/unix
+cat &gt; server.c &lt;&lt;'UNIX_SOURCE_SERVER_C_END'
+#include "common.h"
+
+#include &lt;arpa/inet.h&gt;
+#include &lt;dirent.h&gt;
+#include &lt;errno.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;getopt.h&gt;
+#include &lt;inttypes.h&gt;
+#include &lt;pthread.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;stdarg.h&gt;
+#include &lt;stdatomic.h&gt;
+#include &lt;stdbool.h&gt;
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;sys/epoll.h&gt;
+#include &lt;sys/sendfile.h&gt;
+#include &lt;sys/signalfd.h&gt;
+#include &lt;sys/socket.h&gt;
+#include &lt;sys/stat.h&gt;
+#include &lt;sys/syscall.h&gt;
+#include &lt;time.h&gt;
+#include &lt;unistd.h&gt;
+
+#define MAX_CLIENTS 256
+#define IO_BUDGET (1024 * 1024)
+
+typedef struct Connection {
+    atomic_bool active;
+    int fd, file;
+    char request[REQUEST_LIMIT], header[HEADER_LIMIT];
+    size_t used, header_size, header_sent;
+    char *body;
+    off_t size, offset;
+    struct Connection *next;
+} Connection;
+
+typedef struct {
+    int epoll_fd, root_fd, delay_ms;
+    pthread_mutex_t mutex;
+    pthread_cond_t ready;
+    Connection *head, *tail;
+    bool stopped;
+    Connection clients[MAX_CLIENTS];
+} Server;
+
+static void log_message(const char *format, ...)
+{
+    char stamp[32];
+    time_t now = time(NULL);
+    struct tm local;
+    localtime_r(&amp;now, &amp;local);
+    strftime(stamp, sizeof(stamp), "%H:%M:%S", &amp;local);
+    flockfile(stdout);
+    printf("[%s tid=%ld] ", stamp, syscall(SYS_gettid));
+    va_list args;
+    va_start(args, format);
+    vprintf(format, args);
+    va_end(args);
+    putchar('\n');
+    funlockfile(stdout);
+}
+
+static void close_connection(Connection *c, const char *reason)
+{
+    log_message("%s fd=%d bytes=%jd/%jd", reason, c-&gt;fd,
+                (intmax_t)c-&gt;offset, (intmax_t)c-&gt;size);
+    close(c-&gt;fd);
+    if (c-&gt;file &gt;= 0)
+        close(c-&gt;file);
+    free(c-&gt;body);
+    atomic_store(&amp;c-&gt;active, false);
+}
+
+static void rearm(Server *s, Connection *c, uint32_t events)
+{
+    struct epoll_event event = {.events = events | EPOLLONESHOT, .data.ptr = c};
+    if (epoll_ctl(s-&gt;epoll_fd, EPOLL_CTL_MOD, c-&gt;fd, &amp;event) &lt; 0)
+        close_connection(c, "REARM_ERROR");
+    /* Rearming transfers ownership; do not access c after this point. */
+}
+
+static void reject(Connection *c, const char *reason)
+{
+    c-&gt;header_size = (size_t)snprintf(c-&gt;header, sizeof(c-&gt;header), "ERR %s\n", reason);
+}
+
+static int list_files(Server *s, Connection *c)
+{
+    int fd = openat(s-&gt;root_fd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd &lt; 0)
+        return -1;
+    DIR *dir = fdopendir(fd);
+    if (!dir) {
+        close(fd);
+        return -1;
+    }
+    size_t size = 0;
+    FILE *out = open_memstream(&amp;c-&gt;body, &amp;size);
+    if (!out) {
+        closedir(dir);
+        return -1;
+    }
+    int result = 0;
+    struct dirent *entry;
+    for (;;) {
+        errno = 0;
+        entry = readdir(dir);
+        if (!entry) {
+            if (errno)
+                result = -1;
+            break;
+        }
+        struct stat st;
+        if (!valid_name(entry-&gt;d_name) ||
+            fstatat(fd, entry-&gt;d_name, &amp;st, AT_SYMLINK_NOFOLLOW) &lt; 0 ||
+            !S_ISREG(st.st_mode))
+            continue;
+        if (fprintf(out, "%jd\t%s\n", (intmax_t)st.st_size, entry-&gt;d_name) &lt; 0 ||
+            ftell(out) &gt; LIST_LIMIT) {
+            result = -1;
+            break;
+        }
+    }
+    if (fclose(out) != 0)
+        result = -1;
+    closedir(dir);
+    c-&gt;size = (off_t)size;
+    return result;
+}
+
+static void prepare_response(Server *s, Connection *c)
+{
+    if (strcmp(c-&gt;request, "LIST") &amp;&amp;
+        (strncmp(c-&gt;request, "GET ", 4) || !valid_name(c-&gt;request + 4))) {
+        reject(c, "invalid request");
+        return;
+    }
+    log_message("REQUEST fd=%d %s", c-&gt;fd, c-&gt;request);
+    if (s-&gt;delay_ms) {
+        log_message("DELAY fd=%d milliseconds=%d", c-&gt;fd, s-&gt;delay_ms);
+        struct timespec delay = {s-&gt;delay_ms / 1000, (s-&gt;delay_ms % 1000) * 1000000L};
+        while (nanosleep(&amp;delay, &amp;delay) &lt; 0 &amp;&amp; errno == EINTR) {}
+    }
+    if (!strcmp(c-&gt;request, "LIST")) {
+        if (list_files(s, c) &lt; 0) {
+            c-&gt;size = 0;
+            reject(c, "cannot list directory");
+            return;
+        }
+    } else {
+        c-&gt;file = openat(s-&gt;root_fd, c-&gt;request + 4,
+                         O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        struct stat st;
+        if (c-&gt;file &lt; 0 || fstat(c-&gt;file, &amp;st) &lt; 0 || !S_ISREG(st.st_mode)) {
+            reject(c, "file unavailable");
+            return;
+        }
+        c-&gt;size = st.st_size;
+        log_message("SENDFILE fd=%d file=%s bytes=%jd", c-&gt;fd,
+                    c-&gt;request + 4, (intmax_t)c-&gt;size);
+    }
+    c-&gt;header_size = (size_t)snprintf(c-&gt;header, sizeof(c-&gt;header),
+                                     "OK %jd\n", (intmax_t)c-&gt;size);
+}
+
+static int read_request(Connection *c)
+{
+    while (c-&gt;used &lt; sizeof(c-&gt;request) - 1) {
+        ssize_t n = recv(c-&gt;fd, c-&gt;request + c-&gt;used,
+                         sizeof(c-&gt;request) - 1 - c-&gt;used, 0);
+        if (n &lt; 0 &amp;&amp; errno == EINTR)
+            continue;
+        if (n &lt; 0 &amp;&amp; (errno == EAGAIN || errno == EWOULDBLOCK))
+            return 0;
+        if (n &lt;= 0)
+            return -1;
+        if (memchr(c-&gt;request + c-&gt;used, '\0', (size_t)n)) {
+            reject(c, "invalid request");
+            return 1;
+        }
+        c-&gt;used += (size_t)n;
+        char *end = memchr(c-&gt;request, '\n', c-&gt;used);
+        if (end) {
+            if (end != c-&gt;request + c-&gt;used - 1) {
+                reject(c, "one request per connection");
+                return 1;
+            }
+            *end = '\0';
+            return 1;
+        }
+    }
+    reject(c, "request too long");
+    return 1;
+}
+
+static void serve(Server *s, Connection *c)
+{
+    if (!c-&gt;header_size) {
+        int result = read_request(c);
+        if (result &lt; 0) {
+            close_connection(c, "DISCONNECTED");
+            return;
+        }
+        if (!result) {
+            rearm(s, c, EPOLLIN);
+            return;
+        }
+        if (!c-&gt;header_size)
+            prepare_response(s, c);
+    }
+    size_t budget = IO_BUDGET;
+    while (c-&gt;header_sent &lt; c-&gt;header_size || c-&gt;offset &lt; c-&gt;size) {
+        ssize_t n;
+        if (c-&gt;header_sent &lt; c-&gt;header_size) {
+            n = send(c-&gt;fd, c-&gt;header + c-&gt;header_sent,
+                     c-&gt;header_size - c-&gt;header_sent, MSG_NOSIGNAL);
+            if (n &gt; 0)
+                c-&gt;header_sent += (size_t)n;
+        } else {
+            size_t count = c-&gt;size - c-&gt;offset &lt; (off_t)budget ?
+                           (size_t)(c-&gt;size - c-&gt;offset) : budget;
+            if (c-&gt;file &gt;= 0)
+                n = sendfile(c-&gt;fd, c-&gt;file, &amp;c-&gt;offset, count);
+            else {
+                n = send(c-&gt;fd, c-&gt;body + c-&gt;offset, count, MSG_NOSIGNAL);
+                if (n &gt; 0)
+                    c-&gt;offset += n;
+            }
+            if (n &gt; 0)
+                budget -= (size_t)n;
+        }
+        if (n &lt; 0 &amp;&amp; errno == EINTR)
+            continue;
+        if ((!budget &amp;&amp; c-&gt;offset &lt; c-&gt;size) ||
+            (n &lt; 0 &amp;&amp; (errno == EAGAIN || errno == EWOULDBLOCK))) {
+            rearm(s, c, EPOLLOUT);
+            return;
+        }
+        if (n &lt;= 0) {
+            close_connection(c, "TRANSFER_ERROR");
+            return;
+        }
+    }
+    close_connection(c, c-&gt;header[0] == 'O' ? "DONE" : "REJECTED");
+}
+
+static void *worker(void *arg)
+{
+    Server *s = arg;
+    log_message("WORKER_START");
+    for (;;) {
+        pthread_mutex_lock(&amp;s-&gt;mutex);
+        while (!s-&gt;head &amp;&amp; !s-&gt;stopped)
+            pthread_cond_wait(&amp;s-&gt;ready, &amp;s-&gt;mutex);
+        if (s-&gt;stopped) {
+            pthread_mutex_unlock(&amp;s-&gt;mutex);
+            break;
+        }
+        Connection *c = s-&gt;head;
+        s-&gt;head = c-&gt;next;
+        if (!s-&gt;head)
+            s-&gt;tail = NULL;
+        pthread_mutex_unlock(&amp;s-&gt;mutex);
+        serve(s, c);
+    }
+    log_message("WORKER_STOP");
+    return NULL;
+}
+
+static void accept_clients(Server *s, int listener)
+{
+    for (int i = 0; i &lt; 64; ++i) {
+        int fd = accept4(listener, NULL, NULL, SOCK_NONBLOCK | SOCK_CLOEXEC);
+        if (fd &lt; 0) {
+            if (errno == EINTR)
+                continue;
+            if (errno != EAGAIN &amp;&amp; errno != EWOULDBLOCK)
+                log_message("ACCEPT_ERROR %s", strerror(errno));
+            return;
+        }
+        Connection *c = NULL;
+        for (int j = 0; j &lt; MAX_CLIENTS; ++j) {
+            bool expected = false;
+            if (atomic_compare_exchange_strong(&amp;s-&gt;clients[j].active, &amp;expected, true)) {
+                c = &amp;s-&gt;clients[j];
+                break;
+            }
+        }
+        if (!c) {
+            const char busy[] = "ERR server busy\n";
+            (void)send(fd, busy, sizeof(busy) - 1, MSG_NOSIGNAL);
+            close(fd);
+            continue;
+        }
+        c-&gt;fd = fd;
+        c-&gt;file = -1;
+        c-&gt;used = c-&gt;header_size = c-&gt;header_sent = 0;
+        c-&gt;size = c-&gt;offset = 0;
+        c-&gt;body = NULL;
+        c-&gt;next = NULL;
+        log_message("ACCEPT fd=%d", fd);
+        struct epoll_event event = {.events = EPOLLIN | EPOLLONESHOT, .data.ptr = c};
+        if (epoll_ctl(s-&gt;epoll_fd, EPOLL_CTL_ADD, fd, &amp;event) &lt; 0)
+            close_connection(c, "REGISTER_ERROR");
+    }
+}
+
+static int add_fd(int epoll_fd, int fd, void *tag)
+{
+    struct epoll_event event = {.events = EPOLLIN, .data.ptr = tag};
+    return epoll_ctl(epoll_fd, EPOLL_CTL_ADD, fd, &amp;event);
+}
+
+static void usage(const char *program)
+{
+    fprintf(stderr, "Usage: %s [--bind IPv4] [--port 8888] [--root ./share] "
+                    "[--threads 4] [--delay-ms 0]\n", program);
+}
+
+int main(int argc, char **argv)
+{
+    const char *bind_ip = "127.0.0.1", *root = "./share";
+    int port = 8888, threads = 4, delay = 0, option;
+    const struct option options[] = {
+        {"bind", required_argument, NULL, 'b'},
+        {"port", required_argument, NULL, 'p'},
+        {"root", required_argument, NULL, 'r'},
+        {"threads", required_argument, NULL, 't'},
+        {"delay-ms", required_argument, NULL, 'd'},
+        {"help", no_argument, NULL, 'h'},
+        {NULL, 0, NULL, 0}
+    };
+    while ((option = getopt_long(argc, argv, "", options, NULL)) != -1) {
+        switch (option) {
+        case 'b': bind_ip = optarg; break;
+        case 'p': port = parse_number(optarg, 1, 65535); break;
+        case 'r': root = optarg; break;
+        case 't': threads = parse_number(optarg, 1, 64); break;
+        case 'd': delay = parse_number(optarg, 0, 5000); break;
+        case 'h': usage(argv[0]); return 0;
+        default: usage(argv[0]); return 1;
+        }
+    }
+    struct sockaddr_in address = {.sin_family = AF_INET};
+    if (optind != argc || port &lt; 0 || threads &lt; 0 || delay &lt; 0 ||
+        inet_pton(AF_INET, bind_ip, &amp;address.sin_addr) != 1) {
+        usage(argv[0]);
+        return 1;
+    }
+    address.sin_port = htons((uint16_t)port);
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    signal(SIGPIPE, SIG_IGN);
+    sigset_t mask;
+    sigemptyset(&amp;mask);
+    sigaddset(&amp;mask, SIGINT);
+    sigaddset(&amp;mask, SIGTERM);
+    int error = pthread_sigmask(SIG_BLOCK, &amp;mask, NULL);
+    if (error) {
+        fprintf(stderr, "pthread_sigmask: %s\n", strerror(error));
+        return 1;
+    }
+    Server *s = calloc(1, sizeof(*s));
+    if (!s) {
+        perror("calloc");
+        return 1;
+    }
+    s-&gt;delay_ms = delay;
+    s-&gt;root_fd = open(root, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    s-&gt;epoll_fd = epoll_create1(EPOLL_CLOEXEC);
+    int listener = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    int signal_fd = signalfd(-1, &amp;mask, SFD_NONBLOCK | SFD_CLOEXEC);
+    int enabled = 1, result = 1, started = 0;
+    pthread_t workers[64];
+    if (s-&gt;root_fd &lt; 0 || s-&gt;epoll_fd &lt; 0 || listener &lt; 0 || signal_fd &lt; 0) {
+        perror("initialize");
+        goto cleanup;
+    }
+    if (setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &amp;enabled, sizeof(enabled)) &lt; 0 ||
+        bind(listener, (struct sockaddr *)&amp;address, sizeof(address)) &lt; 0 ||
+        listen(listener, 128) &lt; 0 ||
+        add_fd(s-&gt;epoll_fd, listener, &amp;listener) &lt; 0 ||
+        add_fd(s-&gt;epoll_fd, signal_fd, &amp;signal_fd) &lt; 0) {
+        perror("listen/epoll");
+        goto cleanup;
+    }
+    if ((error = pthread_mutex_init(&amp;s-&gt;mutex, NULL))) {
+        fprintf(stderr, "pthread_mutex_init: %s\n", strerror(error));
+        goto cleanup;
+    }
+    if ((error = pthread_cond_init(&amp;s-&gt;ready, NULL))) {
+        fprintf(stderr, "pthread_cond_init: %s\n", strerror(error));
+        pthread_mutex_destroy(&amp;s-&gt;mutex);
+        goto cleanup;
+    }
+    for (int i = 0; i &lt; MAX_CLIENTS; ++i)
+        atomic_init(&amp;s-&gt;clients[i].active, false);
+    for (; started &lt; threads; ++started) {
+        error = pthread_create(&amp;workers[started], NULL, worker, s);
+        if (error) {
+            fprintf(stderr, "pthread_create: %s\n", strerror(error));
+            goto stop;
+        }
+    }
+    log_message("READY bind=%s port=%d root=%s workers=%d max_clients=%d delay_ms=%d",
+                bind_ip, port, root, threads, MAX_CLIENTS, delay);
+    result = 0;
+    bool running = true;
+    while (running) {
+        struct epoll_event events[64];
+        int count = epoll_wait(s-&gt;epoll_fd, events, 64, -1);
+        if (count &lt; 0) {
+            if (errno == EINTR)
+                continue;
+            perror("epoll_wait");
+            result = 1;
+            break;
+        }
+        for (int i = 0; i &lt; count; ++i) {
+            if (events[i].data.ptr == &amp;signal_fd) {
+                struct signalfd_siginfo info;
+                if (read(signal_fd, &amp;info, sizeof(info)) == (ssize_t)sizeof(info)) {
+                    log_message("SHUTDOWN signal=%u", info.ssi_signo);
+                    running = false;
+                    break;
+                }
+            } else if (events[i].data.ptr == &amp;listener) {
+                accept_clients(s, listener);
+            } else {
+                Connection *c = events[i].data.ptr;
+                pthread_mutex_lock(&amp;s-&gt;mutex);
+                c-&gt;next = NULL;
+                if (s-&gt;tail)
+                    s-&gt;tail-&gt;next = c;
+                else
+                    s-&gt;head = c;
+                s-&gt;tail = c;
+                pthread_cond_signal(&amp;s-&gt;ready);
+                pthread_mutex_unlock(&amp;s-&gt;mutex);
+            }
+        }
+    }
+stop:
+    pthread_mutex_lock(&amp;s-&gt;mutex);
+    s-&gt;stopped = true;
+    pthread_cond_broadcast(&amp;s-&gt;ready);
+    pthread_mutex_unlock(&amp;s-&gt;mutex);
+    for (int i = 0; i &lt; started; ++i)
+        pthread_join(workers[i], NULL);
+    for (int i = 0; i &lt; MAX_CLIENTS; ++i)
+        if (atomic_load(&amp;s-&gt;clients[i].active))
+            close_connection(&amp;s-&gt;clients[i], "SHUTDOWN_CLOSE");
+    pthread_cond_destroy(&amp;s-&gt;ready);
+    pthread_mutex_destroy(&amp;s-&gt;mutex);
+cleanup:
+    if (listener &gt;= 0) close(listener);
+    if (signal_fd &gt;= 0) close(signal_fd);
+    if (s-&gt;epoll_fd &gt;= 0) close(s-&gt;epoll_fd);
+    if (s-&gt;root_fd &gt;= 0) close(s-&gt;root_fd);
+    free(s);
+    return result;
+}
+UNIX_SOURCE_SERVER_C_END</code></pre></div></details></li><li><p>四块执行完后，在 B 核对文件和行数：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>cd /home/s01040/StableMoFusion-master/unix
+ls common.h common.c client.c server.c
+wc -l common.h common.c client.c server.c</code></pre></div></li><li><p>在同一账户下准备另一个 Linux 终端作为 <b>A</b>，进入相同目录，等第 02 步再启动：</p><div class="codebox terminal-a"><div class="codebar"><span>Linux · 终端 A</span><button class="copy" type="button">复制命令</button></div><pre><code>cd /home/s01040/StableMoFusion-master/unix</code></pre></div></li></ol><div class="expect"><div class="expect-h">预期结果 <small>示例，以实际运行为准</small></div><pre>14 common.h
+ 40 common.c
+147 client.c
+463 server.c
+664 total</pre><p class="note-p">行数对应本页完整源码。cat 结束后应回到命令提示符，实际目录以 pwd 为准。</p></div><div class="check"><div class="check-h">做完请自查</div><div class="check-b"><p>① 四个源码是否齐全？② 行数是否一致？③ A、B 是否使用同一台服务器、同一个账户和工作目录？</p></div></div><div class="pit"><div class="pit-h">常见问题</div><ul><li>粘贴后一直显示 &gt;：检查是否漏掉最后的结束标记；标记必须单独占一行。按 Ctrl+C 可取消未完成输入，再整块复制。</li><li>server.c、client.c 都依赖 common.h，链接时也需要 common.c，四个文件应放在同一个工作目录。</li><li>源码已准备好时直接核对并继续，不必重新粘贴覆盖自己的修改。</li></ul></div><label class="done"><input data-task="t0" type="checkbox"/>第 00 步完成</label><div class="pager"><button disabled="" type="button">← 上一步</button><span class="sp"></span><button data-go="p1" type="button">下一步：编译与准备 →</button></div></section><section aria-labelledby="tab-p1" class="panel" id="p1" role="tabpanel" tabindex="0"><div class="sec-head"><span class="sec-no">01</span><h2>用 GCC 编译，在 Linux 上准备测试文件</h2><span class="tag">4 分钟</span></div><p class="goal"><b>目标：</b>直接从四个源码文件生成 server、client，并创建共享测试文件。</p><ol class="steps"><li><p>在 B 确认环境和工具：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>cd /home/s01040/StableMoFusion-master/unix
+cat /etc/os-release
+command -v gcc python3 ps sha256sum
+python3 --version</code></pre></div></li><li><p>工具齐全可跳过安装；缺少工具时只执行适合系统的一组。没有 sudo 权限时使用管理员提供的环境。</p><details><summary>Ubuntu / Debian</summary><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>sudo apt update
+sudo apt install -y gcc python3 procps</code></pre></div></details><details><summary>Rocky Linux / AlmaLinux / Fedora</summary><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>sudo dnf install -y gcc python3 procps-ng</code></pre></div></details></li><li><p>此时 A 还没有运行服务。在 B 编译两个程序，每条命令都包含 common.c 与 -pthread：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>cd /home/s01040/StableMoFusion-master/unix
+gcc -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror server.c common.c -o server -pthread
+gcc -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror client.c common.c -o client -pthread
+ls -l server client</code></pre></div></li><li><p>直接在 Linux 上创建四个共享文件：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>cat &gt; welcome.txt &lt;&lt;'EOF'
+UNIX File Server
+epoll + pthread pool + sendfile
+
+Try listing files and downloading this file from several clients.
+EOF
+dd if=/dev/urandom of=large.bin bs=1048576 count=8 2&gt;/dev/null
+: &gt; empty.bin
+printf 'UNIX 课程文件下载演示\n' &gt; '课程 文件.txt'
+wc -c welcome.txt large.bin empty.bin '课程 文件.txt'</code></pre></div></li></ol><div class="expect"><div class="expect-h">预期结果 <small>示例，以实际运行为准</small></div><pre>-rwxr-xr-x ... server
+-rwxr-xr-x ... client
+    116 welcome.txt
+8388608 large.bin
+      0 empty.bin
+     30 课程 文件.txt</pre><p class="note-p">GCC 编译成功时通常不输出文字。welcome.txt 按本页原样创建是 116 字节；large.bin 是 8 MiB。</p></div><div class="check"><div class="check-h">做完请自查</div><div class="check-b"><p>① 两条 GCC 命令是否都成功？② server 与 client 是否生成？③ 四个演示文件是否齐全？</p></div></div><div class="pit"><div class="pit-h">常见问题</div><ul><li>找不到 gcc：编译器未准备好。No such file or directory：确认位于 /home/s01040/StableMoFusion-master/unix，src 中有四个文件。</li><li>undefined reference 通常表示漏掉 common.c；common.h: No such file 表示头文件未创建或目录不对。</li><li>复制 cat 命令时要带上结束标记 EOF；不要在传输文件期间重新创建 large.bin。</li></ul></div><label class="done"><input data-task="t1" type="checkbox"/>第 01 步完成</label><div class="pager"><button data-go="p0" type="button">← 上一步：目录与源码</button><span class="sp"></span><button data-go="p2" type="button">下一步：双终端启动 →</button></div></section><section aria-labelledby="tab-p2" class="panel" id="p2" role="tabpanel" tabindex="0">
+<div class="sec-head"><span class="sec-no">02</span><h2>终端 A 开服务，终端 B 发请求</h2><span class="tag">4 分钟</span></div>
+<p class="goal"><b>目标：</b>看见服务启动和一次真实请求，分清“等待连接”和“程序卡死”。</p>
+<div class="roles"><div><b>A · 服务端</b><span>保持运行，观察 REQUEST / DONE 日志。</span></div><div><b>B · 客户端</b><span>执行 list、get、校验和测试命令。</span></div></div><ol class="steps"><li><p>在 <b>终端 A</b> 启动。外层小 shell 会把本次服务器 PID 写入文件，之后由同一进程运行 server；日志同时保留在文件中：</p><div class="codebox terminal-a"><div class="codebar"><span>Linux · 终端 A（保持运行）</span><button class="copy" type="button">复制命令</button></div><pre><code>cd /home/s01040/StableMoFusion-master/unix
+sh -c 'echo $$ &gt; server.pid; exec ./server --port {{port}} --root . --threads 4' 2&gt;&amp;1 | tee server-normal.log</code></pre></div></li><li><p>看到 READY 后，在 B 生成本轮唯一文件前缀。mktemp 创建一个 0 字节标记文件；下载副本使用该前缀加文件名，仍放在当前目录：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>cd /home/s01040/StableMoFusion-master/unix
+run_prefix=$(mktemp run.XXXXXX)
+printf '%s\n' "$run_prefix" &gt; manual-prefix.txt
+printf '本次下载文件前缀：%s\n' "$run_prefix"
+./client 127.0.0.1 {{port}} list</code></pre></div></li></ol><div class="expect"><div class="expect-h">预期结果 <small>示例，具体编号与顺序以实际运行为准</small></div><pre>[时间 tid=主线程编号] READY bind=127.0.0.1 port={{port}} root=. workers=4 max_clients=256 delay_ms=0
+
+30       课程 文件.txt
+0        empty.bin
+8388608  large.bin
+116      welcome.txt</pre><p class="note-p">启动会有 4 条 WORKER_START。这里通过 <code>--root .</code> 共享当前目录，因此列表还会出现源码、程序、标记文件和日志；顺序及文件大小以实际为准。A 保持运行，后续命令输入到 B。</p></div><div class="tip">重新打开 B 后，先进入固定目录，再执行 <code class="inl">run_prefix=$(cat manual-prefix.txt)</code> 恢复本轮文件前缀。重复下载时可重新执行上面的前缀生成命令，避免文件重名。</div><div class="check"><div class="check-h">做完请自查</div><div class="check-b"><p>① A 中有 READY 吗？② B 能列出文件吗？③ A 是否出现 REQUEST 与 DONE？</p></div></div><div class="pit"><div class="pit-h">常见问题</div><ul><li><code>Address already in use</code>：服务端口已占用。在 A 按 Ctrl+C 结束本次命令，回第 00 页修改“文件服务端口”，再复制本页启动命令；不要结束别人的进程。</li><li><code>Connection refused</code>：检查 A 是否仍在运行、是否出现 READY，以及 A/B 端口是否相同。</li><li><code>initialize: No such file or directory</code>：确认已进入固定工作目录，并按第 01 步创建数据文件。服务端必须带上 <code class="inl">--root .</code>，共享当前目录。</li></ul></div>
+<label class="done"><input data-task="t2" type="checkbox"/>第 02 步完成</label>
+<div class="pager"><button data-go="p1" type="button">← 上一步</button><span class="sp"></span><button data-go="p3" type="button">下一步：下载与校验 →</button></div></section><section aria-labelledby="tab-p3" class="panel" id="p3" role="tabpanel" tabindex="0">
+<div class="sec-head"><span class="sec-no">03</span><h2>下载文件，用哈希证明完整</h2><span class="tag">6 分钟</span></div>
+<p class="goal"><b>目标：</b>实际下载文本、大文件、空文件和中文文件名，验证客户端收到的内容。</p>
+<ol class="steps"><li><p>先下载文本文件，查看内容：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>cd /home/s01040/StableMoFusion-master/unix
+run_prefix=$(cat manual-prefix.txt)
+./client 127.0.0.1 {{port}} get welcome.txt "$run_prefix-welcome.txt"
+cat "$run_prefix-welcome.txt"</code></pre></div></li><li><p>下载 8 MiB 文件，比较源文件与下载文件：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>./client 127.0.0.1 {{port}} get large.bin "$run_prefix-large.bin"
+sha256sum large.bin "$run_prefix-large.bin"
+cmp large.bin "$run_prefix-large.bin" &amp;&amp; echo '大文件逐字节一致'</code></pre></div></li><li><p>补充两个边界情况：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>./client 127.0.0.1 {{port}} get empty.bin "$run_prefix-empty.bin"
+wc -c "$run_prefix-empty.bin"
+./client 127.0.0.1 {{port}} get '课程 文件.txt' "$run_prefix-课程 文件.txt"
+cat "$run_prefix-课程 文件.txt"</code></pre></div></li></ol><div class="expect"><div class="expect-h">预期结果 <small>示例，具体编号与顺序以实际运行为准</small></div><pre>Downloaded welcome.txt -&gt; run.XXXXXX-welcome.txt (116 bytes)
+Downloaded large.bin -&gt; run.XXXXXX-large.bin (8388608 bytes)
+同一个64位哈希值  large.bin
+同一个64位哈希值  run.XXXXXX-large.bin
+大文件逐字节一致
+Downloaded empty.bin -&gt; run.XXXXXX-empty.bin (0 bytes)
+0 run.XXXXXX-empty.bin
+UNIX 课程文件下载演示</pre><p class="note-p">示例中的 XXXXXX 由 mktemp 生成；不要原样替换路径。large.bin 每次重新准备时内容不同，但同一次下载前后的哈希必须相同。</p></div><div class="check"><div class="check-h">做完请自查</div><div class="check-b"><p>① 两个哈希是否完全相同？② cmp 是否确认一致？③ 空文件为 0 字节、中文文件能正常显示吗？</p></div></div><div class="tip"><b>录制时讲一句：</b>“响应头先给出正文长度，客户端按长度收取；文件正文可以包含任意字节，因此能下载二进制文件和空文件。”</div><div class="pit"><div class="pit-h">常见问题</div><ul><li><code>File exists</code> 是拒绝覆盖已有文件。重复本页时，可以回第 02 页在 B 中创建一个新的测试前缀，或换输出文件名。</li><li>文件名包含空格时必须加引号。中文显示异常时先检查终端编码是否为 UTF-8。</li></ul></div>
+<label class="done"><input data-task="t3" type="checkbox"/>第 03 步完成</label>
+<div class="pager"><button data-go="p2" type="button">← 上一步</button><span class="sp"></span><button data-go="p4" type="button">下一步：并发与线程池 →</button></div></section><section aria-labelledby="tab-p4" class="panel" id="p4" role="tabpanel" tabindex="0">
+<div class="sec-head"><span class="sec-no">04</span><h2>八路下载，看见线程池在复用</h2><span class="tag">6 分钟</span></div>
+<p class="goal"><b>目标：</b>同时下载 8 份大文件，并确认服务器始终只有 1 个主线程和 4 个工作线程。</p>
+<ol class="steps"><li><p>终端 A 保持普通模式运行，在 B 同时启动 8 个客户端。命令放在子 shell 中；有一个客户端失败，就不会输出“全部通过”：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>(
+  set -e
+  cd /home/s01040/StableMoFusion-master/unix
+  run_prefix=$(cat manual-prefix.txt)
+  pids=''
+  for i in 1 2 3 4 5 6 7 8; do
+    ./client 127.0.0.1 {{port}} get large.bin "$run_prefix-parallel-$i.bin" &gt; "$run_prefix-parallel-$i.log" 2&gt;&amp;1 &amp;
+    pids="$pids $!"
+  done
+  for job in $pids; do wait "$job"; done
+  for i in 1 2 3 4 5 6 7 8; do
+    cmp large.bin "$run_prefix-parallel-$i.bin"
+  done
+  cat "$run_prefix"-parallel-*.log
+  echo '8 路下载完成，内容全部一致'
+)</code></pre></div></li><li><p>客户端结束后线程池仍然保留，查看本次服务器的线程：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>ps -T -p "$(cat server.pid)" -o pid,tid,comm
+grep WORKER_START server-normal.log</code></pre></div></li></ol><div class="expect"><div class="expect-h">预期结果 <small>示例，具体编号与顺序以实际运行为准</small></div><pre>Downloaded large.bin -&gt; run.XXXXXX-parallel-1.bin (8388608 bytes)
+...另外 7 个客户端也成功...
+8 路下载完成，内容全部一致
+
+  PID   TID COMMAND
+12000 12000 server
+12000 12001 server
+12000 12002 server
+12000 12003 server
+12000 12004 server</pre><p class="note-p">PID 相同表示同一个进程；TID 不同表示不同线程。这里是 5 个线程，不是 5 个工作线程。编号和处理先后每次都可能不同。</p></div><div class="check"><div class="check-h">做完请自查</div><div class="check-b"><p>① 是否 8 份文件都通过 cmp？② ps 是否有 5 行 server？③ 本次启动是否只有 4 条 WORKER_START？</p></div></div><div class="tip"><b>对应评分项：</b>2（多线程）、9（线程池）。讲解重点是线程在启动时创建，反复从任务队列取连接，不随每次请求临时创建。</div><div class="pit"><div class="pit-h">常见问题</div><ul><li>要重复并发下载，请先在第 02 页建立新文件前缀；已有 parallel 文件会被客户端拒绝覆盖。</li><li>8 MiB 本机下载可能很快，来不及肉眼看到多个连接同时传输；第 05 页的延迟能更清楚地呈现并发。</li></ul></div>
+<label class="done"><input data-task="t4" type="checkbox"/>第 04 步完成</label>
+<div class="pager"><button data-go="p3" type="button">← 上一步</button><span class="sp"></span><button data-go="p5" type="button">下一步：延迟模拟 →</button></div></section><section aria-labelledby="tab-p5" class="panel" id="p5" role="tabpanel" tabindex="0">
+<div class="sec-head"><span class="sec-no">05</span><h2>加一秒延迟，观察四个线程同时工作</h2><span class="tag">5 分钟</span></div>
+<p class="goal"><b>目标：</b>用可控慢请求展示等待重叠发生，并解释线程池容量。</p>
+<ol class="steps"><li><p><b>先在终端 A 按 Ctrl+C 停止普通服务器</b>，等回到命令提示符后，以相同端口启动延迟模式：</p><div class="codebox terminal-a"><div class="codebar"><span>Linux · 终端 A（重启为延迟模式）</span><button class="copy" type="button">复制命令</button></div><pre><code>cd /home/s01040/StableMoFusion-master/unix
+sh -c 'echo $$ &gt; server.pid; exec ./server --port {{port}} --root . --threads 4 --delay-ms 1000' 2&gt;&amp;1 | tee server-delay.log</code></pre></div></li><li><p>看到新的 READY 且 delay_ms=1000 后，在 B 同时发出 4 个请求：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>(
+  set -e
+  cd /home/s01040/StableMoFusion-master/unix
+  run_prefix=$(cat manual-prefix.txt)
+  pids=''
+  for i in 1 2 3 4; do
+    ./client 127.0.0.1 {{port}} get welcome.txt "$run_prefix-delay-$i.txt" &amp;
+    pids="$pids $!"
+  done
+  for job in $pids; do wait "$job"; done
+  echo '4 个延迟请求完成'
+)
+grep -E 'DELAY|DONE' server-delay.log</code></pre></div></li></ol><div class="expect"><div class="expect-h">预期结果 <small>示例，具体编号与顺序以实际运行为准</small></div><pre>[10:00:00 tid=12001] DELAY fd=7 milliseconds=1000
+[10:00:00 tid=12002] DELAY fd=8 milliseconds=1000
+[10:00:00 tid=12003] DELAY fd=9 milliseconds=1000
+[10:00:00 tid=12004] DELAY fd=10 milliseconds=1000
+[10:00:01 tid=12001] DONE fd=7 bytes=116/116
+[10:00:01 tid=12002] DONE fd=8 bytes=116/116
+[10:00:01 tid=12003] DONE fd=9 bytes=116/116
+[10:00:01 tid=12004] DONE fd=10 bytes=116/116</pre><p class="note-p">这是时间关系示例，不要求你的秒数完全一致。重点看不同 TID 的 DELAY 在相近时刻发生，而不是一个请求结束后下一个才开始。</p></div><div class="check"><div class="check-h">做完请自查</div><div class="check-b"><p>① READY 是否显示 1000 ms？② 是否有 4 个不同工作线程处理请求？③ 能否解释如果同时来 8 个慢请求会怎样？</p></div></div><div class="tip"><b>对应评分项 12：</b>延迟发生在工作线程中，每个有效请求执行一次。4 个慢请求可以重叠等待；超过 4 个时，其他任务会排队，这符合固定线程池的设计。</div><div class="pit"><div class="pit-h">常见问题</div><ul><li>没有先停止普通模式，会出现端口占用；不要把没有成功启动的延迟实例误当作已生效。</li><li>再次执行下载块要换文件前缀或输出文件名，否则“文件已存在”会干扰演示。</li></ul></div>
+<label class="done"><input data-task="t5" type="checkbox"/>第 05 步完成</label>
+<div class="pager"><button data-go="p4" type="button">← 上一步</button><span class="sp"></span><button data-go="p6" type="button">下一步：异常与恢复 →</button></div></section><section aria-labelledby="tab-p6" class="panel" id="p6" role="tabpanel" tabindex="0">
+<div class="sec-head"><span class="sec-no">06</span><h2>故意出错，再证明服务还活着</h2><span class="tag">7 分钟</span></div>
+<p class="goal"><b>目标：</b>验证缺失文件、拒绝覆盖、非法请求与中断下载后的恢复能力。</p>
+<ol class="steps"><li><p>保持 A 中服务器运行。先请求不存在的文件；这一步<b>应该失败</b>：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>cd /home/s01040/StableMoFusion-master/unix
+run_prefix=$(cat manual-prefix.txt)
+./client 127.0.0.1 {{port}} get missing.bin "$run_prefix-missing.bin"
+echo "退出码：$?"</code></pre></div></li><li><p>尝试覆盖第 03 页已经下载的文本文件：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>sha256sum "$run_prefix-welcome.txt"
+./client 127.0.0.1 {{port}} get welcome.txt "$run_prefix-welcome.txt"
+echo "退出码：$?"
+sha256sum "$run_prefix-welcome.txt"</code></pre></div></li><li><p>客户端会先检查文件名。为了验证<b>服务端</b>也拒绝非法协议，用 Python 直接发送两条原始请求：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>python3 - &lt;&lt;'PY'
+import socket
+for request in (b'GET ../secret.txt\n', b'BOGUS\n'):
+    with socket.create_connection(('127.0.0.1', {{port}}), timeout=5) as sock:
+        sock.sendall(request)
+        with sock.makefile('rb') as stream:
+            print(repr(request), '=&gt;', stream.readline(96).decode().strip())
+PY</code></pre></div></li><li><p>开始大文件传输，只接收一点就主动断开。然后再次请求文件列表：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>python3 - &lt;&lt;'PY'
+import socket
+with socket.socket() as sock:
+    sock.settimeout(5)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+    sock.connect(('127.0.0.1', {{port}}))
+    sock.sendall(b'GET large.bin\n')
+    print('接收', len(sock.recv(128)), '字节后主动断开')
+PY
+./client 127.0.0.1 {{port}} list
+ps -T -p "$(cat server.pid)" -o pid,tid,comm</code></pre></div></li></ol><div class="expect"><div class="expect-h">预期结果 <small>示例，具体编号与顺序以实际运行为准</small></div><pre>Server: file unavailable
+退出码：1
+
+create output (existing files are never overwritten): File exists
+退出码：1
+
+b'GET ../secret.txt\n' =&gt; ERR invalid request
+b'BOGUS\n' =&gt; ERR invalid request
+
+接收 ... 字节后主动断开
+...随后仍能正常列出文件，服务器线程仍存在...</pre><p class="note-p">“覆盖”前后两个 SHA-256 应一致。A 中可能出现 TRANSFER_ERROR，它表示这次连接传输中断，不等于整个服务退出。</p></div><div class="check"><div class="check-h">做完请自查</div><div class="check-b"><p>① 错误请求是否以非零退出码结束？② 原有文件内容是否保持一致？③ 中断后是否仍能 list？</p></div></div><div class="tip">本页演示了断开后服务继续工作；下一页会自动核验文件哈希、列表、8 路并发下载及非法请求。</div>
+<label class="done"><input data-task="t6" type="checkbox"/>第 06 步完成</label>
+<div class="pager"><button data-go="p5" type="button">← 上一步</button><span class="sp"></span><button data-go="p7" type="button">下一步：测试与源码 →</button></div></section><section aria-labelledby="tab-p7" class="panel" id="p7" role="tabpanel" tabindex="0"><div class="sec-head"><span class="sec-no">07</span><h2>直接核验结果，回到源码解释特性</h2><span class="tag">5 分钟</span></div><p class="goal"><b>目标：</b>在 Linux 终端直接运行内嵌核验命令，保存当前服务器的实际结果。</p><div class="tip">逐条设计和函数解释见 <a data-design-link="true" href="UNIX文件下载服务器-设计思路与代码说明.html">设计思路与代码说明</a>，可按评分条目对照源码准备讲解。</div><div class="tip"><b>终端 A 保持服务运行。</b>本页连接当前服务器，普通模式或 1000 ms 延迟模式均可；不会自行启动新的服务。</div><ol class="steps"><li><p>在 B 整块复制执行下面的命令。核验包括四种文件哈希、列表、8 路并发和非法请求，输出保存到 logs：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>cd /home/s01040/StableMoFusion-master/unix
+set -o pipefail
+python3 - &lt;&lt;'PY' 2&gt;&amp;1 | tee check-manual.log
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import hashlib
+import socket
+
+def request(command):
+    with socket.create_connection(('127.0.0.1', {{port}}), timeout=15) as sock:
+        sock.sendall(command)
+        with sock.makefile('rb') as stream:
+            header = stream.readline(96)
+            if header.startswith(b'ERR '):
+                return header, b''
+            assert header.startswith(b'OK '), header
+            size = int(header[3:])
+            body = stream.read(size)
+            assert len(body) == size, '正文不完整'
+            return header, body
+
+names = ('welcome.txt', 'large.bin', 'empty.bin', '课程 文件.txt')
+for name in names:
+    header, body = request(('GET ' + name + '\n').encode())
+    assert header.startswith(b'OK '), header
+    assert hashlib.sha256(body).digest() == hashlib.sha256(Path(name).read_bytes()).digest()
+    print('PASS 文件哈希：', name)
+header, body = request(b'LIST\n')
+assert header.startswith(b'OK '), header
+listed = {line.split('\t', 1)[1] for line in body.decode().splitlines()}
+assert set(names) &lt;= listed, '列表缺少演示文件'
+print('PASS 文件列表')
+expected = hashlib.sha256(Path('large.bin').read_bytes()).digest()
+def download(_):
+    header, body = request(b'GET large.bin\n')
+    return header.startswith(b'OK ') and hashlib.sha256(body).digest() == expected
+with ThreadPoolExecutor(max_workers=8) as pool:
+    assert all(pool.map(download, range(8))), '并发下载失败'
+print('PASS 8 路并发下载')
+for command in (b'GET ../secret.txt\n', b'BOGUS\n'):
+    assert request(command)[0].startswith(b'ERR '), '未拒绝非法请求'
+print('PASS 拒绝非法请求')
+print('本页核验全部通过')
+PY</code></pre></div></li><li><p>打开关键调用所在的源码，解释运行现象：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>grep -nE 'pthread_create|pthread_mutex_lock|pthread_cond_wait|pthread_cond_signal|epoll_wait|EPOLLONESHOT|sendfile\(' server.c</code></pre></div></li></ol><div class="expect"><div class="expect-h">预期结果 <small>示例，以实际运行为准</small></div><pre>PASS 文件哈希： welcome.txt
+PASS 文件哈希： large.bin
+PASS 文件哈希： empty.bin
+PASS 文件哈希： 课程 文件.txt
+PASS 文件列表
+PASS 8 路并发下载
+PASS 拒绝非法请求
+本页核验全部通过</pre><p class="note-p">以自己运行的结果为准。出现 traceback、断言失败或连接错误时，应检查完整日志，不应认定为通过。</p></div><div class="tbl-wrap"><table><thead><tr><th style="width:24%">评分项</th><th style="width:30%">查看位置</th><th>讲解重点</th></tr></thead><tbody><tr><td>2 / 9 多线程、线程池</td><td><code>main / worker</code></td><td>启动时创建固定线程，任务到来后复用。</td></tr><tr><td>7 / 8 互斥锁、条件变量</td><td><code>worker</code>、主循环入队</td><td>锁保护共享队列；while 检查条件，无任务时等待。</td></tr><tr><td>12 延迟模拟</td><td><code>prepare_response</code></td><td>等待在工作线程中执行，不在队列临界区内执行。</td></tr><tr><td>15 sendfile</td><td><code>serve</code></td><td>文件正文走 sendfile；保留偏移，处理部分发送和 EAGAIN。</td></tr><tr><td>16 epoll</td><td><code>main / rearm</code></td><td>等待就绪事件、分派连接；ONESHOT 后需要重新启用。</td></tr></tbody></table></div><div class="check"><div class="check-h">做完请自查</div><div class="check-b"><p>① 是否出现“本页核验全部通过”？② 是否保存 check-manual.log？③ 能否把现象与源码对应起来？</p></div></div><div class="pit"><div class="pit-h">常见问题</div><ul><li>Connection refused：A 中服务器已经停止，或两端端口不同；按第 02 页重新启动再核验。</li><li>核验前先完成第 01 页的文件准备，核验期间保持共享文件不变。</li><li>本页是轻量核验，与完整项目中的 11 组集成测试范围不同；不需要上传额外脚本。</li></ul></div><label class="done"><input data-task="t7" type="checkbox"/>第 07 步完成</label><div class="pager"><button data-go="p6" type="button">← 上一步</button><span class="sp"></span><button data-go="p8" type="button">下一步：录制与提交 →</button></div></section><section aria-labelledby="tab-p8" class="panel" id="p8" role="tabpanel" tabindex="0">
+<div class="sec-head"><span class="sec-no">08</span><h2>录制你自己的运行视频，再提交</h2><span class="tag">5 分钟</span></div>
+<p class="goal"><b>目标：</b>把本次亲手运行的结果整理为可核查的作业材料。</p><div class="tip">准备录屏时，按 <a data-record-link="true" href="UNIX文件下载服务器-1000字讲解稿与演示流程.html">1000字讲解稿与逐条演示流程</a> 操作：先对准源码讲解，再输入命令验证，每条都有照读内容和通过标准。</div><div class="tip">源码、程序、源数据、下载副本及运行日志统一位于 <code class="inl">/home/s01040/StableMoFusion-master/unix</code>。下载副本以本轮 run.XXXXXX 前缀命名，源数据保持原名。</div>
+<div class="tbl-wrap"><table><thead><tr><th style="width:22%">录制顺序</th><th>画面与说明</th><th style="width:24%">对应本流程</th></tr></thead><tbody><tr><td>1. 编译与启动</td><td>展示 Linux 环境、GCC 编译、READY。</td><td>01 / 02</td></tr><tr><td>2. 下载与校验</td><td>列表、文本下载、8 MiB 文件哈希一致。</td><td>03</td></tr><tr><td>3. 并发与线程</td><td>8 路下载；ps 显示 1 主线程 + 4 工作线程。</td><td>04</td></tr><tr><td>4. 延迟与异常</td><td>4 个延迟重叠；错误或断开后还能继续服务。</td><td>05 / 06</td></tr><tr><td>5. 源码与测试</td><td>定位锁、条件变量、epoll、sendfile，并展示本页核验结果。</td><td>07</td></tr></tbody></table></div><ol class="steps"><li><p>建议录制约 5～7 分钟，终端字体放大。A 显示服务日志，B 显示客户端命令；按页操作即可。录制前先确定服务端口，过程中保持一致。</p></li><li><p>填写姓名、学号和 AtomGit 代码链接。若使用自己的新录像，把自评表中原有的回放时间点改成<b>新录像的真实时间点</b>。</p></li><li><p>完成核验后，在终端 A 按 Ctrl+C 停止服务，等回到命令提示符；然后在 B 查看记录：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>cd /home/s01040/StableMoFusion-master/unix
+ls -lh server-normal.log server-delay.log check-manual.log
+cat manual-prefix.txt</code></pre></div></li><li><p>直接在 Linux 中查看核验记录，保留完整输出用于报告与问题排查：</p><div class="codebox terminal-b"><div class="codebar"><span>Linux · 终端 B</span><button class="copy" type="button">复制命令</button></div><pre><code>cd /home/s01040/StableMoFusion-master/unix
+sed -n '1,120p' check-manual.log</code></pre></div></li></ol><div class="check"><div class="check-h">做完请自查</div><div class="check-b"><p>① 代码已上传且教师能访问？② 自评表有代码链接和新视频时间点？③ 姓名、学号已补齐？④ 按教师通知提交自评表和视频？</p></div></div><div class="tip">本页的预期输出都是操作参照；提交时使用你自己的实际运行画面与日志。实验完成后保留下载和日志，不需要删除其他用户进程或清理系统对象。</div>
+<label class="done"><input data-task="t8" type="checkbox"/>第 08 步完成</label>
+<div class="pager"><button data-go="p7" type="button">← 上一步</button><span class="sp"></span><button data-go="p0" type="button">回到开头</button></div></section>
+<footer class="foot"><span>UNIX · epoll / pthread / sendfile · 2026-12-11</span><button id="reset-progress" type="button">重置完成进度</button><span>离线可用 · 配置与进度保存在本机</span></footer>
+</main><script>
+(() => {
+  const panels = [...document.querySelectorAll('.panel')];
+  const tabs = [...document.querySelectorAll('.tab')];
+  const boxes = [...document.querySelectorAll('.done input')];
+  const progressKey = 'unix-file-server-linux-flat-s01040-progress-v5';
+  const getSaved = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
+  const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+  function activate(id, focus = false) {
+    if (!panels.some(panel => panel.id === id)) id = 'p0';
+    panels.forEach(panel => panel.classList.toggle('active', panel.id === id));
+    tabs.forEach(tab => {
+      const selected = tab.dataset.tab === id;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    const tab = tabs.find(tab => tab.dataset.tab === id);
+    tab.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    try { history.replaceState(null, '', '#' + id); } catch {}
+    if (focus) document.getElementById(id).focus({preventScroll: true});
+    window.scrollTo(0, 0);
+  }
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => activate(tab.dataset.tab));
+    tab.addEventListener('keydown', event => {
+      let next;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      if (event.key === 'Home') next = 0;
+      if (event.key === 'End') next = tabs.length - 1;
+      if (next !== undefined) {
+        event.preventDefault();
+        activate(tabs[next].dataset.tab);
+        tabs[next].focus({preventScroll: true});
+      }
+    });
+  });
+  document.querySelectorAll('[data-go]').forEach(button => button.addEventListener('click', () => activate(button.dataset.go, true)));
+  window.addEventListener('hashchange', () => activate(location.hash.slice(1)));
+  activate(location.hash.slice(1));
+
+  const saved = getSaved(progressKey);
+  boxes.forEach(box => { box.checked = saved[box.dataset.task] === true; });
+  function renderProgress() {
+    const done = boxes.filter(box => box.checked).length;
+    document.getElementById('progFill').style.width = done / boxes.length * 100 + '%';
+    document.getElementById('progTxt').textContent = done + ' / ' + boxes.length;
+  }
+  boxes.forEach(box => box.addEventListener('change', () => {
+    save(progressKey, Object.fromEntries(boxes.map(box => [box.dataset.task, box.checked])));
+    renderProgress();
+  }));
+  document.getElementById('reset-progress').addEventListener('click', () => {
+    boxes.forEach(box => { box.checked = false; });
+    save(progressKey, {});
+    renderProgress();
+  });
+  renderProgress();
+
+
+  const portInput = document.getElementById('cfg-port');
+  const configKey = 'unix-file-server-linux-port-v1';
+  const portConfig = getSaved(configKey);
+  if (typeof portConfig.port === 'string') portInput.value = portConfig.port;
+  const templates = [...document.querySelectorAll('pre code:not([data-source]),.expect pre,[data-template]')].map(element => [element, element.textContent]);
+  function updateCommands() {
+    const raw = portInput.value.trim();
+    const valid = /^[0-9]+$/.test(raw) && +raw >= 1024 && +raw <= 65535;
+    const port = valid ? String(Number(raw)) : '8888';
+    templates.forEach(([element, template]) => {
+      element.textContent = template.split('{{port}}').join(port);
+    });
+    const message = document.getElementById('config-status');
+    message.textContent = valid ? '当前服务端口：' + port + '。运行与核验命令已同步更新；配置仅保存在当前浏览器。' :
+      '请输入 1024～65535 的端口。当前命令暂用 8888，请修正后重新复制。';
+    message.classList.toggle('error', !valid);
+    save(configKey, {port: raw});
+  }
+  portInput.addEventListener('input', updateCommands);
+  updateCommands();
+
+  const printDetails = [...document.querySelectorAll('details')];
+  let previousPrintState = [];
+  window.addEventListener('beforeprint', () => {
+    previousPrintState = printDetails.map(details => details.open);
+    printDetails.forEach(details => { details.open = true; });
+  });
+  window.addEventListener('afterprint', () => {
+    printDetails.forEach((details, index) => { details.open = previousPrintState[index] || false; });
+  });
+
+  async function copyText(text) {
+    if (navigator.clipboard?.writeText) {
+      try { await navigator.clipboard.writeText(text); return true; } catch {}
+    }
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.cssText = 'position:fixed;left:-9999px;top:0';
+    document.body.append(area);
+    area.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch {}
+    area.remove();
+    return copied;
+  }
+  document.querySelectorAll('.copy').forEach(button => button.addEventListener('click', async () => {
+    const copied = await copyText(button.closest('.codebox').querySelector('pre').textContent);
+    button.textContent = copied ? '已复制' : '请手动选中';
+    button.classList.toggle('ok', copied);
+    setTimeout(() => { button.textContent = '复制命令'; button.classList.remove('ok'); }, 1500);
+  }));
+  document.getElementById('print-all').addEventListener('click', () => window.print());
+})();
+</script></body></html>
